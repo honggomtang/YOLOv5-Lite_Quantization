@@ -1,0 +1,33 @@
+# YOLOv5-Lite FPGA Quantization Project
+# ======================================
+# Python >= 3.8 권장
+
+# Core Dependencies
+torch>=1.10.0
+torchvision>=0.11.0
+numpy>=1.21.0
+opencv-python>=4.5.0
+Pillow>=8.0.0
+PyYAML>=5.4.0
+
+# Model Analysis & Export
+onnx>=1.10.0
+onnx-simplifier>=0.3.6  # ONNX 모델 최적화
+
+# Utilities
+matplotlib>=3.4.0
+pandas>=1.3.0
+tqdm>=4.62.0
+scipy>=1.7.0
+requests>=2.26.0
+
+# Optional: Quantization Tools
+# onnxruntime>=1.10.0  # ONNX 추론 테스트용
+# pytorch-quantization  # NVIDIA 양자화 도구 (선택)
+
+# Optional: Visualization
+# netron  # ONNX 모델 시각화
+
+# Development
+# pytest>=6.0.0  # 테스트용
+# black>=21.0.0  # 코드 포매팅

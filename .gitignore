@@ -1,0 +1,39 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 대용량/다운로드 파일 (README에서 별도 다운로드 안내)
+weights/*.pt
+weights/*.pth
+data/*.jpg
+data/*.jpeg
+data/*.png
+!data/.gitkeep
+
+# 결과물 (재현 가능하므로 제외 가능)
+predictions.json
+
+# COCO 대용량 어노테이션 (필요 시 별도 다운로드)
+data/coco/annotations/
+data/coco/*.zip
