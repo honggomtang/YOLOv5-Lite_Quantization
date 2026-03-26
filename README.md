@@ -120,7 +120,7 @@ python quantization/quantize.py \
 python scripts/download_coco_val.py
 ```
 
-대용량 `coco/` 폴더는 `.gitignore`에 포함되어 저장소에는 올리지 않습니다.
+**주의:** COCO **어노테이션 JSON·zip**(수백 MB~1GB)은 Git에 넣지 마세요. `.gitignore`에 `data/coco/annotations/` 등이 있으며, 위 스크립트로 받습니다.
 
 ---
 
