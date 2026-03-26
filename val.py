@@ -113,7 +113,7 @@ def validate(
     Returns:
         tuple: (precision, recall, map50, map)
     """
-    device = select_device(device)
+    device = select_device(str(device) if hasattr(device, 'type') else device)
     
     # 데이터셋 설정 로드
     with open(data, 'r') as f:
@@ -208,6 +208,9 @@ def validate(
                 })
     
     # 속도 출력
+    if seen == 0:
+        print('\nWarning: No images found for validation. Check val path in data yaml.')
+        return 0.0, 0.0, 0.0, 0.0
     t = (t_inference / seen * 1000, t_nms / seen * 1000)
     print(f'\nSpeed: {t[0]:.1f}ms inference, {t[1]:.1f}ms NMS per image')
     print(f'Total images: {seen}')

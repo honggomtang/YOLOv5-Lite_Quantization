@@ -1,169 +1,144 @@
-# YOLOv5-Lite FPGA Quantization Project
+# YOLOv5-Lite Quantization
 
-FPGA 배포를 위한 YOLOv5-Lite W4A8 양자화 실험 환경
+[YOLOv5-Lite](https://github.com/ppogg/YOLOv5-Lite) **v5lite-e**를 기준으로 **FPGA·저비트 배포**를 위한 양자화 실험 코드입니다.  
+핵심은 **W6A8 QAT (LSQ + 활성화 8bit fake quant + 2-Stage 학습)** 이며, **PTQ(W4A8 등)** 스크립트도 포함합니다.
 
-## 프로젝트 구조
+**저장소**: [github.com/honggomtang/YOLOv5-Lite_Quantization](https://github.com/honggomtang/YOLOv5-Lite_Quantization)
 
-```
-fpga_yolo/
-├── models/                 # YOLOv5-Lite 모델 정의
-│   ├── common.py          # 공통 레이어 (Conv, Shuffle_Block 등)
-│   ├── yolo.py            # YOLO 모델 클래스
-│   ├── v5Lite-e.yaml      # 경량 모델 설정 (추천)
-│   ├── v5Lite-s.yaml      # 소형 모델 설정
-│   └── ...
-├── quantization/          # 양자화 모듈
-│   ├── __init__.py
-│   └── quantize.py        # W4A8 양자화 구현
-├── utils/                 # 유틸리티 함수들
-├── scripts/               # 실험 스크립트
-├── weights/               # 학습된 가중치
-├── data/                  # 데이터 설정
-├── run_inference.py       # 추론 스크립트
-├── export_onnx.py         # ONNX 내보내기
-├── requirements.txt
-└── README.md
-```
+---
 
-## v5lite-e.pt 가중치 파일 (어디 있나요?)
+## 기능 요약
 
-**기본 위치**: `weights/v5lite-e.pt` (약 1.7MB). 프로젝트에는 포함되지 않으므로 직접 받아야 합니다.
-
-### 받는 방법
-
-```bash
-# 스크립트로 시도 (GitHub releases)
-python scripts/download_weights.py
-```
-
-자동 다운로드가 안 되면:
-
-| 방법 | 설명 |
+| 구분 | 설명 |
 |------|------|
-| **Google Drive** | [이 링크](https://drive.google.com/uc?id=1bEqwwgSFd5f7ThGRz9ZxvKrS_oHYbLLk)에서 받은 뒤 `weights/v5lite-e.pt`로 저장 |
-| **GitHub** | [ppogg/YOLOv5-Lite](https://github.com/ppogg/YOLOv5-Lite) 저장소의 README 또는 Releases에서 v5lite-e.pt 링크 확인 |
+| **W6A8 QAT** | Stem W8 + 나머지 Conv W6, 활성화 8bit, Detect 헤드는 FP32 유지 — 노트북 + `quick_map_w6a8.py` |
+| **mAP 평가** | `run_map_compare.py` (FP32 vs v1 vs v2), `val.py` |
+| **PTQ** | `quantization/quantize.py` (W4A8 등) |
+| **추론·ONNX** | `run_inference.py`, `export_onnx.py` |
 
-Colab에서는 노트북 실행 시 **파일 선택 창**에서 로컬의 `v5lite-e.pt`를 업로드하면 됩니다.
+### W6A8 정량 결과 (COCO Val 5000장, 입력 320)
+
+| 모델 | mAP@0.5 | mAP@0.5:0.95 | FP32 대비 |
+|------|---------|--------------|-----------|
+| FP32 | 0.336 | 0.187 | — |
+| W6A8 v1 (128장 학습) | 0.241 | 0.119 | −28.3% / −36.4% |
+| W6A8 v2 (5000장 학습) | 0.248 | 0.124 | −26.2% / −33.7% |
+
+상세 이론·코드 근거·학습 스케줄은 **[docs/W6A8_QAT_통합_기술문서.md](docs/W6A8_QAT_통합_기술문서.md)** 참고.
+
+---
+
+## 디렉터리 구조
+
+```
+├── models/                    # v5Lite-e.yaml 등
+├── utils/                     # 데이터·NMS·손실 등
+├── quantization/              # PTQ, 실험용 QAT 모듈
+├── scripts/                   # 가중치·COCO Val 다운로드
+├── data/                      # coco.yaml, coco128_val.yaml (경로는 로컬에 맞게 수정)
+├── docs/                      # W6A8 통합 기술 문서
+├── quick_map_w6a8.py          # QuantizedModel, detection, mAP
+├── run_map_compare.py         # FP32 vs W6A8 체크포인트 비교
+├── detect_v2_save.py          # 배치 detection 결과 저장
+├── run_inference.py
+├── export_onnx.py
+├── val.py
+├── YOLOv5_Lite_W6A8_QAT_LSQ.ipynb      # QAT v1 (128장)
+├── YOLOv5_Lite_W6A8_QAT_LSQ_v2.ipynb   # QAT v2 (5000장)
+├── W6A8_구축_상세_문서.md
+└── requirements.txt
+```
 
 ---
 
 ## 설치
 
 ```bash
-# 1. 가상환경 생성 (권장)
-conda create -n fpga_yolo python=3.8
-conda activate fpga_yolo
+conda create -n yolov5lite_q python=3.10
+conda activate yolov5lite_q
 
-# 2. PyTorch 설치 (CUDA 버전에 맞게)
-# CPU only:
+# PyTorch (CUDA에 맞게 선택)
 pip install torch torchvision
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
 
-# CUDA 11.8:
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
-
-# 3. 의존성 설치
 pip install -r requirements.txt
 ```
 
-## 빠른 시작
+---
 
-### 1. 모델 추론 테스트
+## 가중치 (저장소에 미포함)
+
+| 파일 | 용도 |
+|------|------|
+| `weights/v5lite-e.pt` | FP32 사전학습 (필수) |
+| `weights/yolov5lite_w6a8_lsq_final.pt` | W6A8 v1 (학습 후) |
+| `weights/yolov5lite_w6a8_lsq_final_v2.pt` | W6A8 v2 (학습 후) |
+
+FP32 가중치:
 
 ```bash
-# YAML 설정으로 모델 생성 (랜덤 가중치)
-python run_inference.py --cfg models/v5Lite-e.yaml --source data/images/test.jpg
-
-# 학습된 가중치로 추론
-python run_inference.py --weights weights/v5lite-e.pt --source your_image.jpg
+python scripts/download_weights.py
 ```
 
-### 2. ONNX 내보내기
+또는 [Google Drive 링크](https://drive.google.com/uc?id=1bEqwwgSFd5f7ThGRz9ZxvKrS_oHYbLLk) → `weights/v5lite-e.pt` 로 저장.
+
+---
+
+## 빠른 실행
 
 ```bash
-# 기본 내보내기
-python export_onnx.py --cfg models/v5Lite-e.yaml --img-size 320
+# 추론
+python run_inference.py --weights weights/v5lite-e.pt --source your_image.jpg
 
-# 학습된 가중치 내보내기
+# W6A8 단일 이미지 detection (v1 가중치 경로: weights/yolov5lite_w6a8_lsq_final.pt)
+python quick_map_w6a8.py --image path/to/image.jpg
+
+# FP32 vs v1 vs v2 mAP (체크포인트를 weights/에 두거나 --v1 --v2 지정)
+python run_map_compare.py --v1 weights/yolov5lite_w6a8_lsq_final.pt --v2 weights/yolov5lite_w6a8_lsq_final_v2.pt
+
+# ONNX
 python export_onnx.py --weights weights/v5lite-e.pt --output model.onnx
 ```
 
-### 3. W4A8 양자화
+### PTQ (W4A8 예시)
 
 ```bash
 python quantization/quantize.py \
-    --cfg models/v5Lite-e.yaml \
-    --weight-bits 4 \
-    --activation-bits 8 \
-    --output quantized_model.pt
+  --cfg models/v5Lite-e.yaml \
+  --weight-bits 4 \
+  --activation-bits 8 \
+  --output quantized_model.pt
 ```
 
-## 모델 사양
+---
 
-### YOLOv5-Lite-e (추천)
+## 데이터 (COCO Val)
 
-| 항목 | 값 |
-|------|-----|
-| 입력 크기 | 320x320 |
-| 파라미터 수 | ~0.5M |
-| FLOPs | ~0.5G |
-| Backbone | ShuffleNet V2 |
+`data/coco.yaml`의 `val`, `annotations`는 **로컬 경로**로 맞춥니다. Val 이미지·라벨은 예:
 
-### 양자화 비트 설정
-
-| 설정 | Weight | Activation | 용도 |
-|------|--------|------------|------|
-| W4A8 | 4-bit | 8-bit | FPGA 최적화 |
-| W8A8 | 8-bit | 8-bit | 일반 배포 |
-| FP32 | 32-bit | 32-bit | 학습/디버깅 |
-
-## FPGA 배포 워크플로우
-
-```
-1. 모델 학습 (PyTorch)
-       ↓
-2. 양자화 (W4A8)
-       ↓
-3. ONNX 내보내기
-       ↓
-4. FPGA 툴체인 변환
-   - Xilinx: Vitis AI
-   - Intel: OpenVINO
-       ↓
-5. FPGA 배포 및 테스트
+```bash
+python scripts/download_coco_val.py
 ```
 
-## 주요 파일 설명
+대용량 `coco/` 폴더는 `.gitignore`에 포함되어 저장소에는 올리지 않습니다.
 
-### run_inference.py
-- 샘플 이미지로 추론 실행
-- 모델 요약 출력 (레이어, 파라미터 수)
-- 결과 시각화 및 저장
+---
 
-### export_onnx.py
-- PyTorch → ONNX 변환
-- onnx-simplifier로 최적화
-- FPGA 툴체인 호환성 확인
+## 문서
 
-### quantization/quantize.py
-- W4A8 양자화 구현
-- Post-Training Quantization (PTQ)
-- 교정(Calibration) 기능
+| 문서 | 내용 |
+|------|------|
+| [docs/W6A8_QAT_통합_기술문서.md](docs/W6A8_QAT_통합_기술문서.md) | LSQ, Calibration, 2-Stage, 코드 인용 |
+| [W6A8_구축_상세_문서.md](W6A8_구축_상세_문서.md) | 레이어별 W6/W8, 사용법 |
 
-## 참고 자료
+---
 
-- [YOLOv5-Lite GitHub](https://github.com/ppogg/YOLOv5-Lite)
+## 참고 링크
+
+- [YOLOv5-Lite](https://github.com/ppogg/YOLOv5-Lite)
 - [ONNX Runtime](https://onnxruntime.ai/)
-- [Vitis AI](https://www.xilinx.com/products/design-tools/vitis/vitis-ai.html)
 - [PyTorch Quantization](https://pytorch.org/docs/stable/quantization.html)
 
-## TODO
+## 라이선스
 
-- [x] Pre-trained weights 다운로드 스크립트 (`scripts/download_weights.py`)
-- [ ] Calibration 데이터셋 준비
-- [ ] QAT (Quantization-Aware Training) 구현
-- [ ] FPGA 시뮬레이션 코드
-- [ ] 성능 벤치마크 스크립트
-
-## License
-
-이 프로젝트는 YOLOv5-Lite의 라이선스를 따릅니다.
+YOLOv5-Lite 원저장소 라이선스를 따릅니다.

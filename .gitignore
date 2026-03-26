@@ -1,6 +1,8 @@
 # Python
 venv/
+.venv/
 __pycache__/
+.mplcache/
 *.py[cod]
 *$py.class
 *.so
@@ -37,3 +39,8 @@ predictions.json
 # COCO 대용량 어노테이션 (필요 시 별도 다운로드)
 data/coco/annotations/
 data/coco/*.zip
+
+# 로컬 COCO/실험 산출물 (스크립트로 재생성)
+coco/
+results_v2_detection/
+val128/

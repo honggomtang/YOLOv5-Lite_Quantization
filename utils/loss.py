@@ -206,9 +206,12 @@ class ComputeLoss:
             gij = (gxy - offsets).long()
             gi, gj = gij.T  # grid xy indices
 
-            # Append
+            # Append (인덱스는 long; gain이 float라 상한을 long으로 주어야 clamp 결과가 long)
             a = t[:, 6].long()  # anchor indices
-            indices.append((b, a, gj.clamp_(0, gain[3] - 1), gi.clamp_(0, gain[2] - 1)))  # image, anchor, grid indices
+            ny, nx = int(gain[3].item()), int(gain[2].item())
+            gy = gj.clamp(0, ny - 1).long()
+            gx = gi.clamp(0, nx - 1).long()
+            indices.append((b, a, gy, gx))  # image, anchor, grid indices
             tbox.append(torch.cat((gxy - gij, gwh), 1))  # box
             anch.append(anchors[a])  # anchors
             tcls.append(c)  # class
